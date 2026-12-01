@@ -7,7 +7,7 @@ import { PageHeader, Panel, Button, Badge, Notice, Empty, cx } from "@/component
 import Modal from "@/components/modal";
 import { STATUSES, prettyPhone } from "@/lib/enquiry-utils";
 import { CHANNEL_ICON, CHANNEL_LABEL } from "../channels";
-import { post } from "../enquiry-actions";
+import { post, RefreshButton } from "../enquiry-actions";
 import WhatsAppImport from "../whatsapp-import";
 
 const dayLabel = (s) => new Date(s).toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Johannesburg" });
@@ -284,6 +284,7 @@ export default function ClientView({ client, others, isAdmin, whatsapp = { live:
     <div>
       <PageHeader title={client.name} sub={client.company || null} crumbs={[{ label: "Enquiries", href: "/enquiries" }, { label: client.name }]}
         actions={<>
+          <RefreshButton />
           <div className="flex gap-1 bg-sunk p-0.5 rounded-md">
             {Object.entries(STATUSES).map(([k, s]) => (
               <button key={k} onClick={() => k !== client.status && setStatus(k)} className={cx("h-[28px] px-3 rounded-[5px] text-[13px]", client.status === k ? "bg-panel shadow-sm font-semibold" : "text-muted hover:text-ink")}>{s.label}</button>

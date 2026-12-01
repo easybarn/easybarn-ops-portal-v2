@@ -8,7 +8,7 @@ import { imapConfig, lastSync } from "@/lib/imap-sync";
 import { STATUSES, prettyPhone } from "@/lib/enquiry-utils";
 import { PageHeader, Notice, Empty, Badge, cx } from "@/components/ui";
 import { ago } from "@/lib/format";
-import { SyncButton, NewClientButton } from "./enquiry-actions";
+import { SyncButton, NewClientButton, RefreshButton } from "./enquiry-actions";
 import WhatsAppImport from "./whatsapp-import";
 import EnquiriesProcess from "./process-help";
 
@@ -37,6 +37,7 @@ export default async function EnquiriesPage({ searchParams }) {
     <div>
       <PageHeader title="Enquiries" sub="Every email and WhatsApp from a client, together in one place."
         actions={<>
+          <RefreshButton />
           <EnquiriesProcess />
           <WhatsAppImport clients={options} />
           <SyncButton last={last} ready={cfg.ready} />

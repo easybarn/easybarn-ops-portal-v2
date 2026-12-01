@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { RefreshCw, UserPlus } from "lucide-react";
+import { RefreshCw, RotateCw, UserPlus } from "lucide-react";
 import { Button, Field, Notice, cx } from "@/components/ui";
 import Modal from "@/components/modal";
 import { ago } from "@/lib/format";
@@ -34,6 +34,17 @@ export function SyncButton({ last, ready }) {
       </Button>
       {msg ? <div className="absolute right-0 top-9 z-20 w-[320px]"><Notice tone={msg.tone}>{msg.text}</Notice></div> : null}
     </div>
+  );
+}
+
+// Reloads the page data (new WhatsApp messages, status changes) without a full page reload
+export function RefreshButton() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <Button onClick={() => start(() => router.refresh())} disabled={pending} title="Load the latest messages">
+      <RotateCw size={14} className={cx(pending && "animate-spin")} /> {pending ? "Refreshing…" : "Refresh"}
+    </Button>
   );
 }
 
