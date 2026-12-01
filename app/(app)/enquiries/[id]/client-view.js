@@ -15,6 +15,32 @@ const time = (s) => new Date(s).toLocaleTimeString("en-ZA", { hour: "2-digit", m
 const FILTERS = { all: "All", email: "Email", whatsapp: "WhatsApp", note: "Notes & calls" };
 const STATUS_TICKS = { sent: "✓ sent", delivered: "✓✓ delivered", read: "✓✓ read" };
 
+// Photo / video / voice note / document from a live WhatsApp message
+function WaMedia({ m }) {
+  const [broken, setBroken] = useState(false);
+  if (!m.meta?.media_id && !m.meta?.media?.path) return null;
+  const src = `/api/enquiries/media/${m.id}`;
+  const type = m.meta.type;
+  if (broken || m.meta.media?.error && !m.meta.media?.path) {
+    return <a href={src} target="_blank" rel="noreferrer" className="text-[12px] text-accent hover:underline">Open {type === "audio" ? "voice note" : type}</a>;
+  }
+  if (type === "image" || type === "sticker") {
+    return (
+      <a href={src} target="_blank" rel="noreferrer" className="block mb-1">
+        <img src={src} alt={type === "sticker" ? "Sticker" : "Photo"} loading="lazy" onError={() => setBroken(true)}
+          className={cx("rounded border border-line", type === "sticker" ? "max-w-[120px]" : "max-w-[280px] max-h-[320px] object-cover")} />
+      </a>
+    );
+  }
+  if (type === "video") return <video src={src} controls preload="metadata" className="max-w-[300px] rounded mb-1" onError={() => setBroken(true)} />;
+  if (type === "audio") return <audio src={src} controls preload="none" className="w-[260px] mb-1" onError={() => setBroken(true)} />;
+  return (
+    <a href={src} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] bg-sunk rounded px-1.5 py-0.5 mb-1 hover:text-accent">
+      <Paperclip size={11} />{m.meta.media?.filename || m.meta.attachments?.[0] || "Document"}
+    </a>
+  );
+}
+
 function Message({ m, email, onDelete }) {
   const Icon = CHANNEL_ICON[m.channel];
   const [full, setFull] = useState(false);
@@ -44,9 +70,12 @@ function Message({ m, email, onDelete }) {
           {reply && !out ? <a href={reply} className="ml-auto inline-flex items-center gap-1 text-accent hover:underline"><Reply size={11} /> Reply</a> : null}
         </div>
         {m.subject ? <div className="font-semibold mb-0.5">{m.subject}</div> : null}
-        <div className={cx("whitespace-pre-wrap break-words", !full && long && "max-h-[260px] overflow-hidden")}>{m.body || <span className="text-faint">(no text)</span>}</div>
+        <WaMedia m={m} />
+        {m.body || !(m.meta?.media_id) ? (
+          <div className={cx("whitespace-pre-wrap break-words", !full && long && "max-h-[260px] overflow-hidden")}>{m.body || <span className="text-faint">(no text)</span>}</div>
+        ) : null}
         {long ? <button onClick={() => setFull(!full)} className="text-[11px] text-accent hover:underline mt-1">{full ? "Show less" : "Show all"}</button> : null}
-        {m.meta?.attachments?.length ? (
+        {m.meta?.attachments?.length && !m.meta?.media_id ? (
           <div className="flex flex-wrap gap-1 mt-1.5">{m.meta.attachments.map((a) => <span key={a} className="inline-flex items-center gap-1 text-[11px] bg-sunk rounded px-1.5 py-0.5"><Paperclip size={10} />{a}</span>)}</div>
         ) : null}
         {m.meta?.trimmed ? <div className="text-[10.5px] text-faint mt-1">Earlier quoted text hidden</div> : null}
