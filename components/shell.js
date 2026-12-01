@@ -6,7 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Package, PackagePlus, FileSpreadsheet, CircleAlert, Users, LogOut, Menu,
-  ShoppingBag, Truck, Printer, Store, Boxes, ClipboardList, FileText, MessageCircle, ExternalLink,
+  ShoppingBag, Truck, Printer, Store, Boxes, ClipboardList, FileText, MessageCircle, ExternalLink, Inbox,
 } from "lucide-react";
 import { cx } from "./ui";
 
@@ -71,18 +71,23 @@ export default function Shell({ profile, isAdmin, counts = {}, children }) {
         <div className="mt-3">
           <Item href="/dashboard" icon={LayoutDashboard} label="Overview" exact pathname={pathname} onNav={close} />
         </div>
+        <Section label="Customers">
+          <Item href="/enquiries" icon={Inbox} label="Enquiries" badge={counts.enquiries || null} pathname={pathname} onNav={close} />
+        </Section>
+        <Section label="Panel & Pane · all channels">
+          <Item href="/purchase-orders" icon={FileText} label="Purchase orders" badge={counts.poQueue || null} pathname={pathname} onNav={close} />
+        </Section>
         <Section label="Easy Barn · Shopify" tint="shopify">
           <Item tint="shopify" href="/orders" icon={ShoppingBag} label="Orders" badge={counts.toShip || null} pathname={pathname} onNav={close} />
-          <Item tint="shopify" href="/purchase-orders" icon={FileText} label="Purchase orders" pathname={pathname} onNav={close} />
           <Item tint="shopify" href="/picking-slips" icon={ClipboardList} label="Picking slips" pathname={pathname} onNav={close} />
           <Item tint="shopify" href="/shipping" icon={Printer} label="Print queue" pathname={pathname} onNav={close} />
         </Section>
         <Section label="Takealot" tint="takealot">
           <Item tint="takealot" href="/takealot/shipments" icon={Boxes} label="Shipments" pathname={pathname} onNav={close} />
-          <Item tint="takealot" href="/takealot" icon={Store} label="Lead-time sales" exact pathname={pathname} onNav={close} />
+          <Item tint="takealot" href="/takealot" icon={Store} label="Lead-time sales" badge={counts.takealot || null} exact pathname={pathname} onNav={close} />
         </Section>
         <Section label="Leroy Merlin" tint="leroymerlin">
-          <Item tint="leroymerlin" href="/leroy-merlin" icon={Truck} label="Orders" pathname={pathname} onNav={close} />
+          <Item tint="leroymerlin" href="/leroy-merlin" icon={Truck} label="Orders" badge={counts.lm || null} pathname={pathname} onNav={close} />
         </Section>
         <Section label="Catalogue">
           <Item href="/products" icon={Package} label="Products" exact pathname={pathname} onNav={close} />

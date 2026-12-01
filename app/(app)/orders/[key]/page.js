@@ -5,6 +5,8 @@ import { PageHeader, Panel, Badge, Notice } from "@/components/ui";
 import { zar, shortDate, withVat } from "@/lib/format";
 import { PayBadge, ItemCode, Pipeline } from "../order-bits";
 import OrderActions, { TrackingRow } from "./order-actions";
+import QuotePanel from "./quote-panel";
+import { getQuoteForOrder } from "@/lib/quotes";
 
 export async function generateMetadata({ params }) {
   return { title: "#" + (await params).key };
@@ -22,6 +24,9 @@ export default async function OrderPage({ params }) {
     if (e?.digest?.startsWith?.("NEXT_")) throw e;
     return <Notice tone="bad">Couldn&apos;t load #{key} from Shopify: {e.message}</Notice>;
   }
+
+  let quote = null, quoteError = null;
+  if (order.quoteNo) { try { quote = await getQuoteForOrder(order); } catch (e) { quoteError = e.message; } }
 
   const a = order.address || {};
   const itemsTotal = order.items.reduce((s, i) => s + i.price * i.qty, 0);
@@ -41,6 +46,7 @@ export default async function OrderPage({ params }) {
 
       <div className="grid xl:grid-cols-[1fr_340px] gap-3 items-start">
         <div className="grid gap-3">
+          <QuotePanel order={order} quote={quote} error={quoteError} />
           <Panel title="Items" pad={false}>
             <table className="tbl">
               <thead><tr><th className="r">Qty</th><th>P&amp;P code</th><th>Item</th><th>Size</th><th className="r">Price</th><th className="r">Cost incl VAT</th></tr></thead>

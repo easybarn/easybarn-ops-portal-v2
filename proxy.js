@@ -4,6 +4,9 @@ import { createServerClient } from "@supabase/ssr";
 // Runs before every request: refreshes the Supabase session cookie and
 // keeps signed-out visitors on the public pages.
 const PUBLIC = ["/login", "/signup", "/pending"];
+// API routes that do their own auth (Vercel Cron sends a CRON_SECRET bearer token;
+// the WhatsApp webhook checks WHATSAPP_WEBHOOK_SECRET / Meta's signature)
+const PUBLIC_API = ["/api/enquiries/cron", "/api/whatsapp/webhook"];
 
 export async function proxy(request) {
   let response = NextResponse.next({ request });
@@ -28,8 +31,8 @@ export async function proxy(request) {
   const isPublic = PUBLIC.some((p) => path.startsWith(p));
   const isApi = path.startsWith("/api/");
 
-  if (!user && isApi) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  if (!user && !isPublic) return NextResponse.redirect(new URL("/login", request.url));
+  if (!user && isApi && !PUBLIC_API.includes(path)) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (!user && !isPublic && !PUBLIC_API.includes(path)) return NextResponse.redirect(new URL("/login", request.url));
   if (user && (path === "/" || path === "/login" || path === "/signup")) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }

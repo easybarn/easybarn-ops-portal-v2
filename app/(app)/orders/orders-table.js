@@ -42,7 +42,7 @@ export default function OrdersTable({ orders, tab, openSlips = [], nextHref, fir
     const drafts = chosen.filter((o) => o.po.status === "draft");
     const sent = chosen.filter((o) => o.po.status !== "draft");
     if (!drafts.length) return setResult({ tone: "warn", text: `Only draft POs can be cancelled here. ${sent.map((o) => `${o.po.po_number} is ${o.po.status}`).join("; ")}. Open the PO to change it.` });
-    if (!window.confirm(`Cancel ${drafts.length} draft PO${drafts.length === 1 ? "" : "s"} (${drafts.map((o) => o.po.po_number).join(", ")})?\n\nThe order${drafts.length === 1 ? " goes" : "s go"} back to “1 · New” and won't get a new PO automatically. Raise one again from there when ready.`)) return;
+    if (!window.confirm(`Cancel ${drafts.length} draft PO${drafts.length === 1 ? "" : "s"} (${drafts.map((o) => o.po.po_number).join(", ")})?\n\nThe order${drafts.length === 1 ? " goes" : "s go"} back to “1 · New”. Raise one again from there when ready.`)) return;
     setBusy(true); setResult(null);
     const { ok, d } = await post("/api/purchase-orders/cancel", { ids: drafts.map((o) => o.po.id) });
     setBusy(false);
@@ -107,6 +107,7 @@ export default function OrdersTable({ orders, tab, openSlips = [], nextHref, fir
                     ) : null}
                     <td className="whitespace-nowrap align-top">
                       <Link href={`/orders/${o.key}`} className="num font-semibold hover:text-accent" onClick={(e) => e.stopPropagation()}>{o.name}</Link>
+                      {o.quoteNo ? <div><Badge tone="info" className="!normal-case">quote {o.quoteNo.replace(/^.*?(QUO)/i, "$1")}</Badge></div> : null}
                       <div className={cx("text-[11px]", tab !== "shipped" && o.ageDays > 5 ? "text-bad font-medium" : "text-faint")}>{ago(o.createdAt)}</div>
                     </td>
                     <td className="align-top min-w-[150px]">
@@ -153,7 +154,7 @@ export default function OrdersTable({ orders, tab, openSlips = [], nextHref, fir
         <div className="px-3 h-9 flex items-center gap-3 text-[11px] text-faint border-t border-line">
           <span><span className="num">{orders.length}</span> orders</span>
           {unmapped ? <span className="text-bad">{unmapped} with unmapped SKUs</span> : null}
-          {tab === "new" ? <span>New paid orders get a PO automatically (not after a cancelled PO); others can be ticked and raised here.</span> : null}
+          {tab === "new" ? <span>Tick orders and click Raise POs to send them to Panel &amp; Pane.</span> : null}
           {tab === "pick" ? <span>Tick orders and create a picking slip, or cancel their draft PO to send them back to New.</span> : null}
           <span className="ml-auto flex gap-3">
             {firstHref ? <Link href={firstHref} className="text-accent hover:underline">← Newest</Link> : null}
