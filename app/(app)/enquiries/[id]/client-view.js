@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, Phone, Plus, X, Merge, Trash2, Paperclip, Reply, Save, Send, Smartphone } from "lucide-react";
+import { Mail, Phone, Plus, X, Merge, Trash2, Paperclip, Reply, Save, Send, Smartphone, MailWarning } from "lucide-react";
 import { PageHeader, Panel, Button, Badge, Notice, Empty, cx } from "@/components/ui";
 import Modal from "@/components/modal";
 import { STATUSES, prettyPhone } from "@/lib/enquiry-utils";
@@ -265,6 +265,10 @@ export default function ClientView({ client, others, isAdmin, whatsapp = { live:
     try { await post(`/api/enquiries/clients/${client.id}`, { status }, "PATCH"); router.refresh(); }
     catch (e) { setMsg({ tone: "bad", text: e.message }); }
   }
+  async function markUnread() {
+    try { await post(`/api/enquiries/clients/${client.id}`, { unread: true }, "PATCH"); router.push("/enquiries?f=unread"); }
+    catch (e) { setMsg({ tone: "bad", text: e.message }); }
+  }
   async function doMerge() {
     try { const r = await post(`/api/enquiries/clients/${client.id}/merge`, { into }); router.push(`/enquiries/${r.id}`); }
     catch (e) { setMsg({ tone: "bad", text: e.message }); setMerge(false); }
@@ -303,6 +307,7 @@ export default function ClientView({ client, others, isAdmin, whatsapp = { live:
           <Contacts client={client} onMsg={setMsg} />
           <Panel title="Tidy up">
             <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={markUnread} title="Show this client as unread again and go back to the list"><MailWarning size={12} /> Mark unread</Button>
               <Button size="sm" onClick={() => setMerge(true)} disabled={!others.length}><Merge size={12} /> Merge into…</Button>
               {isAdmin ? <Button size="sm" variant="danger" onClick={del}><Trash2 size={12} /> Delete client</Button> : null}
             </div>

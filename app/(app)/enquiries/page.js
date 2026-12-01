@@ -13,7 +13,10 @@ import WhatsAppImport from "./whatsapp-import";
 import EnquiriesProcess from "./process-help";
 
 export const metadata = { title: "Enquiries" };
-const FILTERS = { open: "Open", new: "New", quoted: "Quoted", won: "Won", lost: "Lost", all: "All" };
+const FILTERS = { unread: "Unread", reply: "Needs reply", open: "Open", new: "New", quoted: "Quoted", won: "Won", lost: "Lost", all: "All" };
+// Customer wrote last and nobody has opened the client since
+const isUnread = (c) => c.last_direction === "in" && (!c.last_read_at || new Date(c.last_message_at) > new Date(c.last_read_at));
+const INBOX = { unread: isUnread, reply: (c) => c.last_direction === "in" };
 
 export default async function EnquiriesPage({ searchParams }) {
   await requireUser();
@@ -25,7 +28,15 @@ export default async function EnquiriesPage({ searchParams }) {
 
   let rows = [], counts = {}, unsorted = 0, last = null, options = [], error = null;
   try {
-    [rows, counts, unsorted, last, options] = await Promise.all([listClients({ status: q ? "all" : f, q }), statusCounts(), unsortedCount(db), lastSync(db), clientOptions()]);
+    let all;
+    [all, counts, unsorted, last, options] = await Promise.all([listClients({ status: "all", q }), statusCounts(), unsortedCount(db), lastSync(db), clientOptions()]);
+    counts.unread = all.filter(INBOX.unread).length;
+    counts.reply = all.filter(INBOX.reply).length;
+    const open = (c) => c.status === "new" || c.status === "quoted";
+    rows = q || f === "all" ? all
+      : INBOX[f] ? all.filter(INBOX[f])
+      : f === "open" ? all.filter(open)
+      : all.filter((c) => c.status === f);
   } catch (e) {
     error = /enquiry_/.test(e.message) && /exist|schema cache/i.test(e.message)
       ? "The enquiries tables aren't in Supabase yet. Run supabase/enquiries.sql in the Supabase SQL Editor once."
@@ -51,7 +62,7 @@ export default async function EnquiriesPage({ searchParams }) {
         <div className="flex flex-wrap gap-1 bg-sunk p-0.5 rounded-md">
           {Object.entries(FILTERS).map(([k, label]) => (
             <Link key={k} href={qs({ f: k, q: null })} className={cx("h-[28px] px-3 rounded-[5px] flex items-center gap-1.5 text-[13px]", !q && f === k ? "bg-panel shadow-sm font-semibold" : "text-muted hover:text-ink")}>
-              {label}<span className={cx("num text-[11px] px-1.5 rounded", k === "new" && counts.new ? "bg-accent text-accent-ink" : "bg-line text-muted")}>{counts[k] ?? 0}</span>
+              {label}<span className={cx("num text-[11px] px-1.5 rounded", (k === "unread" || k === "new") && counts[k] ? "bg-accent text-accent-ink" : "bg-line text-muted")}>{counts[k] ?? 0}</span>
             </Link>
           ))}
         </div>
@@ -75,10 +86,13 @@ export default async function EnquiriesPage({ searchParams }) {
                 {rows.map((c) => {
                   const Icon = CHANNEL_ICON[c.last_channel] || StickyNote;
                   const contacts = String(c.contacts || "").split(" ").filter(Boolean);
+                  const unread = isUnread(c);
                   return (
-                    <tr key={c.id}>
+                    <tr key={c.id} className={cx(unread && "bg-accent-soft/40")}>
                       <td className="max-w-[220px]">
-                        <Link href={`/enquiries/${c.id}`} className="font-semibold hover:text-accent">{c.name}</Link>
+                        <Link href={`/enquiries/${c.id}`} className={cx("hover:text-accent inline-flex items-center gap-1.5", unread ? "font-bold" : "font-semibold")}>
+                          {unread ? <span className="w-2 h-2 rounded-full bg-accent shrink-0" title="New message" /> : null}{c.name}
+                        </Link>
                         {c.company ? <div className="text-[11px] text-muted truncate">{c.company}</div> : null}
                       </td>
                       <td className="text-[12px] text-muted max-w-[220px] truncate">{contacts.map((v) => (v.includes("@") ? v : prettyPhone(v))).join(" · ") || "—"}</td>
@@ -87,7 +101,7 @@ export default async function EnquiriesPage({ searchParams }) {
                           <Link href={`/enquiries/${c.id}`} className="flex items-center gap-1.5 min-w-0">
                             <Icon size={13} className="shrink-0 text-muted" />
                             {c.last_direction === "in" ? <Badge tone="warn">Reply</Badge> : null}
-                            <span className="truncate text-muted">{c.last_snippet}</span>
+                            <span className={cx("truncate", unread ? "text-ink font-medium" : "text-muted")}>{c.last_snippet || (c.last_channel === "whatsapp" ? "[Photo / media]" : "")}</span>
                           </Link>
                         ) : <span className="text-faint">No messages yet</span>}
                       </td>
@@ -100,7 +114,7 @@ export default async function EnquiriesPage({ searchParams }) {
               </tbody>
             </table>
           </div>
-        ) : <Empty>{q ? "No clients match that search." : f === "open" ? "No open enquiries. Sync email, import a WhatsApp chat or add a client." : "Nothing here."}</Empty>}
+        ) : <Empty>{q ? "No clients match that search." : f === "unread" ? "All caught up — no unread messages." : f === "reply" ? "Nobody is waiting for a reply." : f === "open" ? "No open enquiries. Sync email, import a WhatsApp chat or add a client." : "Nothing here."}</Empty>}
       </div>
     </div>
   );

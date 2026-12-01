@@ -16,6 +16,8 @@ export default async function ClientPage({ params }) {
   const { id } = await params;
   const [client, clients] = await Promise.all([getClient(id), clientOptions()]);
   if (!client) notFound();
+  // Opening a client marks their messages as read (ignored if the last_read_at column isn't there yet)
+  await (await createClient()).from("enquiry_clients").update({ last_read_at: new Date().toISOString() }).eq("id", id).then(() => null, () => null);
   const live = isWhatsAppConfigured();
   const win = live ? await replyWindow(await createClient(), id) : { open: false, until: null };
   return <ClientView client={client} others={clients.filter((c) => c.id !== id)} isAdmin={isAdmin} whatsapp={{ live, ...win }} />;
