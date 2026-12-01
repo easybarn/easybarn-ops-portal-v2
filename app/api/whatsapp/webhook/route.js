@@ -17,20 +17,26 @@ function safeEqual(a, b) {
   return ba.length > 0 && ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 }
 
-function authorised(request, raw) {
+// Returns { ok, reason } — reason is safe to show (never contains the secret)
+function checkAuth(request, raw) {
   const appSecret = process.env.META_APP_SECRET;
   const sig = request.headers.get("x-hub-signature-256");
   if (appSecret && sig) {
-    return safeEqual(sig, "sha256=" + crypto.createHmac("sha256", appSecret).update(raw).digest("hex"));
+    const ok = safeEqual(sig, "sha256=" + crypto.createHmac("sha256", appSecret).update(raw).digest("hex"));
+    return { ok, reason: ok ? "meta-signature" : "meta signature mismatch" };
   }
-  const secret = process.env.WHATSAPP_WEBHOOK_SECRET;
-  if (!secret) return false;
+  const secret = (process.env.WHATSAPP_WEBHOOK_SECRET || "").trim();
+  if (!secret) return { ok: false, reason: "WHATSAPP_WEBHOOK_SECRET is not set on this deployment (add it in Vercel, then Redeploy)" };
   const auth = request.headers.get("authorization") || "";
-  return [
-    request.headers.get("x-webhook-secret"),
-    auth.startsWith("Bearer ") ? auth.slice(7) : null,
-    new URL(request.url).searchParams.get("secret"),
-  ].some((c) => c && safeEqual(c, secret));
+  const sent = [
+    ["header x-webhook-secret", request.headers.get("x-webhook-secret")],
+    ["Authorization Bearer", auth.startsWith("Bearer ") ? auth.slice(7) : null],
+    ["?secret= in URL", new URL(request.url).searchParams.get("secret")],
+  ].filter(([, v]) => v);
+  if (!sent.length) return { ok: false, reason: "no secret was sent (no x-webhook-secret header and no ?secret= in the URL)" };
+  const match = sent.find(([, v]) => safeEqual(v.trim(), secret));
+  if (match) return { ok: true, reason: match[0] };
+  return { ok: false, reason: `secret sent via ${sent.map((s) => s[0]).join(" + ")} but it does not match WHATSAPP_WEBHOOK_SECRET (lengths ${sent.map((s) => s[1].trim().length).join("/")} vs ${secret.length})` };
 }
 
 // GET — Meta's one-time verification handshake (not used by 360dialog)
@@ -40,13 +46,28 @@ export async function GET(request) {
   if (p.get("hub.mode") === "subscribe" && token && safeEqual(p.get("hub.verify_token"), token)) {
     return new Response(p.get("hub.challenge") || "", { status: 200 });
   }
-  return NextResponse.json({ ok: true });
+  // Setup check (shows only whether things are set, never the values)
+  const secret = (process.env.WHATSAPP_WEBHOOK_SECRET || "").trim();
+  const out = {
+    ok: true,
+    secretConfigured: Boolean(secret),
+    secretLength: secret.length,
+    provider: process.env.WHATSAPP_PROVIDER || "(not set)",
+    apiKeyConfigured: Boolean(process.env.D360_API_KEY || process.env.META_WHATSAPP_TOKEN),
+    databaseKeyConfigured: Boolean(process.env.SUPABASE_SECRET_KEY),
+  };
+  if (p.get("secret")) out.secretMatches = safeEqual(p.get("secret").trim(), secret);
+  return NextResponse.json(out);
 }
 
 // POST — customer messages, phone-app echoes, delivery ticks
 export async function POST(request) {
   const raw = await request.text();
-  if (!authorised(request, raw)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = checkAuth(request, raw);
+  if (!auth.ok) {
+    console.warn("[whatsapp webhook] rejected:", auth.reason);
+    return NextResponse.json({ error: "Unauthorized", reason: auth.reason }, { status: 401 });
+  }
   let payload;
   try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   try {
